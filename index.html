@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f7f8f6" />
+  <title>Nulnote player — local music player</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .brand-mark { width: 27px; height: 27px; flex: none; display: block; overflow: visible; background: none; border-radius: 0; }
+    .logo-ring { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+    .logo-note { fill: none; stroke: var(--lime-dark); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    .setting-option { width: 100%; text-align: left; color: var(--ink); }
+    .manage-icon { background: #e9e7fc; color: #6b65af; }
+    .folder-list { margin: 20px 0 12px; }
+    .folder-row { align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 14px; display: flex; gap: 12px; margin-top: 10px; padding: 12px; }
+    .folder-row > span:nth-child(2) { flex: 1; min-width: 0; }
+    .folder-row strong, .folder-row small { display: block; }
+    .folder-row strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .folder-row small { color: var(--muted); font-size: 10px; margin-top: 3px; }
+    .folder-icon { align-items: center; background: var(--lime); border-radius: 10px; display: flex; font-size: 17px; height: 34px; justify-content: center; width: 34px; }
+    .folder-row button { background: transparent; border: 0; color: var(--coral); cursor: pointer; font-size: 11px; padding: 8px 2px; }
+    .no-folders { border: 1px dashed #cdd5cd; border-radius: 14px; color: var(--muted); padding: 28px 18px; text-align: center; }
+    .no-folders > span { color: var(--lime-dark); display: block; font-size: 27px; }
+    .no-folders strong { color: var(--ink); display: block; font-size: 13px; margin-top: 6px; }
+    .no-folders p { font-size: 11px; margin: 5px 0 0; }
+    .add-folder-btn { background: var(--ink); border: 0; border-radius: 13px; color: #fff; cursor: pointer; font-size: 12px; padding: 13px; width: 100%; }
+    .method-row { color: var(--ink); min-height: 64px; text-align: left; width: 100%; }
+    .method-row + .method-row { margin-top: 10px; }
+    .row-chevron { color: var(--muted); font-size: 18px; transition: transform .2s ease; }
+    .expanded .row-chevron { transform: rotate(180deg); }
+    .youtube-icon { background: #ffe4df; color: #dc5342; font-size: 14px; }
+    .inline-panel { display: none; }
+    .inline-panel.open { display: block; }
+    .import-choice-panel { background: #eef1ec; border-radius: 0 0 14px 14px; gap: 8px; margin: -4px 0 10px; padding: 12px 10px 10px; }
+    .import-choice-panel.open { display: grid; grid-template-columns: 1fr 1fr; }
+    .import-choice-panel button { align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 11px; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 13px 8px; }
+    .import-choice-panel button span { color: var(--lime-dark); font-size: 18px; }
+    .import-choice-panel button strong { font-size: 10px; }
+    #youtubePanel { background: #fff; border: 1px solid var(--line); border-radius: 0 0 14px 14px; margin: -4px 0 10px; padding: 10px; }
+    #youtubePanel .url-input { margin-top: 0; }
+    .folder-dropdown { background: #eef1ec; border-radius: 0 0 14px 14px; margin: -4px 0 0; padding: 12px 10px 10px; }
+    .folder-help { color: var(--muted); font-size: 10px; line-height: 1.5; margin: 0 2px 8px; }
+    .folder-dropdown .folder-list { margin: 0; }
+    .compact-header { border-bottom: 1px solid var(--line); padding-bottom: 15px; }
+    .header-tagline { color: var(--muted); flex: 1; font-size: 12px; font-weight: 600; line-height: 1.4; margin: 0 0 1px 5px; text-align: right; }
+    .header-tagline .tagline-accent { color: var(--lime-dark); font-size: inherit; }
+    .compact-stats { align-items: flex-end; border-bottom: 0; gap: 18px; padding: 15px 0 0; }
+    .compact-stats strong { font-size: 19px; }
+    .compact-stats span { font-size: 10px; }
+    .settings-btn { align-items: center; display: flex; justify-content: center; padding: 4px; }
+    .settings-btn svg { fill: none; height: 21px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; width: 21px; }
+    .search-wrap { margin: 16px 0 25px; }
+    .library-tab { color: var(--ink); font-weight: 700; transform: translateY(-7px); }
+    .library-tab span { align-items: center; background: var(--lime); border: 5px solid var(--paper); border-radius: 50%; box-shadow: 0 5px 14px #18201d20; display: flex; height: 48px; justify-content: center; margin-top: -17px; width: 48px; }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="compact-header">
+      <div class="topbar">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+            <path class="logo-ring" d="M11 32.5A17.5 17.5 0 1 1 36.5 14" />
+            <path class="logo-note" d="M24 13v18.5m0-18.5 11 4v14.5M24 31.5c0 3-2.8 5-6.2 5s-6.2-2-6.2-5 2.8-5 6.2-5 6.2 2 6.2 5Zm17 0c0 3-2.8 5-6.2 5s-6.2-2-6.2-5 2.8-5 6.2-5 6.2 2 6.2 5Z" />
+          </svg>
+          <span>Nulnote player</span>
+        </div>
+        <button class="icon-btn settings-btn" aria-label="Settings" onclick="openSheet('settingsSheet')">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.36a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.64 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64h.01A1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.36 9v.01A1.7 1.7 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></svg>
+        </button>
+      </div>
+      <section class="stats-row compact-stats">
+        <div><strong id="songCount">0</strong><span>songs</span></div>
+        <div><strong id="tagCount">0</strong><span>tags</span></div>
+        <div><strong id="timeCount">0h</strong><span>listening</span></div>
+        <p class="header-tagline">Every <span class="tagline-accent">song</span> on your <span class="tagline-accent">phone</span></p>
+      </section>
+    </header>
+
+    <div class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="Search your library" /></div>
+
+    <section class="section-head"><div><span class="eyebrow">COLLECTION</span><h2>All songs</h2></div><button class="text-btn" id="sortBtn">Recently added ↕</button></section>
+    <div class="filter-row" id="filterRow"><button class="pill active" data-filter="All">All <span id="allCount">0</span></button></div>
+    <section class="song-list" id="songList"></section>
+    <div class="empty-state" id="emptyState"><div class="empty-note">♫</div><h3>Your library is waiting</h3><p>Import local files or add a song to get started.</p><button class="primary-btn" onclick="openSheet('importSheet')">Add your first song <span>＋</span></button></div>
+
+  </main>
+
+  <nav class="tabbar"><button class="tab" onclick="toast('Your queue is empty')"><span>≋</span>Queue</button><button class="tab active library-tab"><span>▦</span>Library</button><button class="tab" onclick="openSheet('importSheet')"><span>＋</span>Import</button></nav>
+
+  <section class="player" id="player"><div class="progress"><span id="progressBar"></span></div><div class="player-inner"><div class="cover small" id="playerCover">♫</div><div class="now-playing"><strong id="playerTitle">Nothing playing</strong><span id="playerArtist">Choose a song to begin</span></div><button class="player-icon" id="prevBtn">◀</button><button class="play-btn" id="playBtn">▶</button><button class="player-icon" id="nextBtn">▶|</button></div></section>
+
+  <div class="sheet-backdrop" id="sheetBackdrop" onclick="closeSheets()"></div>
+  <section class="sheet" id="importSheet">
+    <div class="sheet-handle"></div><button class="close-btn" onclick="closeSheets()">×</button>
+    <span class="eyebrow">ADD TO LIBRARY</span><h2>Bring it in.</h2><p class="sheet-sub">Your music stays local to this device.</p>
+    <button class="import-option method-row" onclick="togglePanel('localImportPanel', this)"><span class="option-icon">⌁</span><span><strong>Import from files or folder</strong><small>MP3, M4A, WAV, FLAC</small></span><span class="row-chevron">⌄</span></button>
+    <div class="inline-panel import-choice-panel" id="localImportPanel"><button onclick="openFilePicker()"><span>♫</span><strong>Choose music files</strong></button><button onclick="openFolderPicker()"><span>▦</span><strong>Choose a folder</strong></button></div>
+    <button class="import-option method-row" onclick="importOneDrive()"><span class="option-icon cloud">☁</span><span><strong>Import from OneDrive</strong><small>Browse your cloud music</small></span><span class="row-chevron">›</span></button>
+    <button class="import-option method-row" onclick="togglePanel('youtubePanel', this)"><span class="option-icon youtube-icon">▶</span><span><strong>Download from YouTube</strong><small>Paste a video or playlist link</small></span><span class="row-chevron">⌄</span></button>
+    <div class="inline-panel" id="youtubePanel"><form id="youtubeForm"><div class="url-input"><input id="youtubeUrl" placeholder="Paste a YouTube link" type="url" required /><button aria-label="Add YouTube link">＋</button></div><p class="fine-print">Downloads require a server-side converter in production.</p></form></div>
+    <input id="fileInput" type="file" accept="audio/*" multiple hidden />
+    <input id="folderInput" type="file" accept="audio/*" multiple webkitdirectory directory hidden />
+  </section>
+  <section class="sheet" id="settingsSheet">
+    <div class="sheet-handle"></div><button class="close-btn" onclick="closeSheets()">×</button>
+    <span class="eyebrow">SETTINGS</span><h2>Your library.</h2><p class="sheet-sub">Manage the folders available to Nulnote player.</p>
+    <button class="import-option setting-option" onclick="toggleFolderManager(this)"><span class="option-icon manage-icon">▦</span><span><strong>Manage folders</strong><small id="folderSummary">No folders added</small></span><span class="row-chevron">⌄</span></button>
+    <div class="inline-panel folder-dropdown" id="folderManager"><p class="folder-help">Removing a folder also removes its songs from this library.</p><div class="folder-list" id="folderList"></div></div>
+  </section>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
