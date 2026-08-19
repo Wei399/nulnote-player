@@ -32,7 +32,6 @@
     .method-row + .method-row { margin-top: 10px; }
     .row-chevron { color: var(--muted); font-size: 18px; transition: transform .2s ease; }
     .expanded .row-chevron { transform: rotate(180deg); }
-    .youtube-icon { background: #ffe4df; color: #dc5342; font-size: 14px; }
     .inline-panel { display: none; }
     .inline-panel.open { display: block; }
     .import-choice-panel { background: #eef1ec; border-radius: 0 0 14px 14px; gap: 8px; margin: -4px 0 10px; padding: 12px 10px 10px; }
@@ -40,8 +39,6 @@
     .import-choice-panel button { align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 11px; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 13px 8px; }
     .import-choice-panel button span { color: var(--lime-dark); font-size: 18px; }
     .import-choice-panel button strong { font-size: 10px; }
-    #youtubePanel { background: #fff; border: 1px solid var(--line); border-radius: 0 0 14px 14px; margin: -4px 0 10px; padding: 10px; }
-    #youtubePanel .url-input { margin-top: 0; }
     .folder-dropdown { background: #eef1ec; border-radius: 0 0 14px 14px; margin: -4px 0 0; padding: 12px 10px 10px; }
     .folder-help { color: var(--muted); font-size: 10px; line-height: 1.5; margin: 0 2px 8px; }
     .folder-dropdown .folder-list { margin: 0; }
@@ -82,6 +79,24 @@
     .manager-checkbox input:checked + span { background: #edf3d2; border-color: var(--lime-dark); color: #667826; }
     .manager-checkbox input:checked + span::before { background: var(--lime-dark); border-color: var(--lime-dark); box-shadow: inset 0 0 0 2px #edf3d2; }
     .manager-no-tags { color: var(--muted); font-size: 9px; margin: 9px 0 0 40px; }
+    .onedrive-toolbar { align-items: center; display: flex; gap: 9px; margin: 16px 0 10px; }
+    .onedrive-toolbar button { background: #fff; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); cursor: pointer; font-size: 11px; padding: 9px 11px; }
+    .onedrive-toolbar button:disabled { cursor: default; opacity: .4; }
+    .onedrive-path { color: var(--muted); flex: 1; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .onedrive-list { max-height: 46vh; min-height: 150px; overflow-y: auto; }
+    .onedrive-row { align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 13px; cursor: pointer; display: flex; gap: 10px; margin-top: 8px; padding: 11px; width: 100%; }
+    .onedrive-row input { accent-color: var(--lime-dark); height: 17px; width: 17px; }
+    .onedrive-item-icon { align-items: center; background: #edf3d2; border-radius: 9px; color: var(--lime-dark); display: flex; flex: none; height: 32px; justify-content: center; width: 32px; }
+    .onedrive-row.folder .onedrive-item-icon { background: #e5eef8; color: #47769d; }
+    .onedrive-item-copy { flex: 1; min-width: 0; text-align: left; }
+    .onedrive-item-copy strong, .onedrive-item-copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .onedrive-item-copy strong { color: var(--ink); font-size: 11px; }
+    .onedrive-item-copy small { color: var(--muted); font-size: 9px; margin-top: 3px; }
+    .onedrive-empty { color: var(--muted); font-size: 11px; line-height: 1.6; padding: 34px 18px; text-align: center; }
+    .onedrive-actions { align-items: center; border-top: 1px solid var(--line); display: flex; gap: 12px; margin-top: 12px; padding-top: 12px; }
+    .onedrive-actions span { color: var(--muted); flex: 1; font-size: 10px; }
+    .onedrive-import-btn { background: var(--ink); border: 0; border-radius: 12px; color: var(--lime); cursor: pointer; font-size: 11px; padding: 12px 16px; }
+    .onedrive-import-btn:disabled { cursor: default; opacity: .4; }
   </style>
 </head>
 <body>
@@ -127,8 +142,6 @@
     <button class="import-option method-row" onclick="togglePanel('localImportPanel', this)"><span class="option-icon">⌁</span><span><strong>Import from files or folder</strong><small>MP3, M4A, WAV, FLAC</small></span><span class="row-chevron">⌄</span></button>
     <div class="inline-panel import-choice-panel" id="localImportPanel"><button onclick="openFilePicker()"><span>♫</span><strong>Choose music files</strong></button><button onclick="openFolderPicker()"><span>▦</span><strong>Choose a folder</strong></button></div>
     <button class="import-option method-row" onclick="importOneDrive()"><span class="option-icon cloud">☁</span><span><strong>Import from OneDrive</strong><small>Browse your cloud music</small></span><span class="row-chevron">›</span></button>
-    <button class="import-option method-row" onclick="togglePanel('youtubePanel', this)"><span class="option-icon youtube-icon">▶</span><span><strong>Download from YouTube</strong><small>Paste a video or playlist link</small></span><span class="row-chevron">⌄</span></button>
-    <div class="inline-panel" id="youtubePanel"><form id="youtubeForm"><div class="url-input"><input id="youtubeUrl" placeholder="Paste a YouTube link" type="url" required /><button aria-label="Add YouTube link">＋</button></div><p class="fine-print">Downloads require a server-side converter in production.</p></form></div>
     <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.aif,.aiff,.ogg,.opus" multiple hidden />
     <input id="folderInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.aif,.aiff,.ogg,.opus" multiple webkitdirectory directory hidden />
   </section>
@@ -137,6 +150,13 @@
     <span class="eyebrow">SETTINGS</span><h2>Your library.</h2><p class="sheet-sub">Manage the folders available to Nulnote player.</p>
     <button class="import-option setting-option" onclick="toggleFolderManager(this)"><span class="option-icon manage-icon">▦</span><span><strong>Manage folders</strong><small id="folderSummary">No folders added</small></span><span class="row-chevron">⌄</span></button>
     <div class="inline-panel folder-dropdown" id="folderManager"><p class="folder-help">Removing a folder also removes its songs from this library.</p><div class="folder-list" id="folderList"></div></div>
+  </section>
+  <section class="sheet" id="oneDriveSheet">
+    <div class="sheet-handle"></div><button class="close-btn" onclick="closeSheets()">×</button>
+    <span class="eyebrow">ONEDRIVE</span><h2>Choose music.</h2><p class="sheet-sub" id="oneDriveStatus">Connect to browse your audio files.</p>
+    <div class="onedrive-toolbar"><button id="oneDriveBack" type="button" disabled>← Back</button><span class="onedrive-path" id="oneDrivePath">My files</span></div>
+    <div class="onedrive-list" id="oneDriveList"><div class="onedrive-empty">Sign in to load your OneDrive music.</div></div>
+    <div class="onedrive-actions"><span id="oneDriveSelection">No songs selected</span><button class="onedrive-import-btn" id="oneDriveImport" type="button" disabled>Import selected</button></div>
   </section>
   <section class="sheet" id="tagsManagerSheet">
     <div class="sheet-handle"></div><button class="close-btn" onclick="closeSheets()">×</button>
@@ -151,6 +171,8 @@
     <p class="tag-editor-label">YOUR OTHER TAGS</p><div class="tag-chip-list" id="tagSuggestions"></div>
   </section>
   <div class="toast" id="toast"></div>
+  <script src="config.js"></script>
+  <script src="https://alcdn.msftauth.net/browser/2.35.0/js/msal-browser.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

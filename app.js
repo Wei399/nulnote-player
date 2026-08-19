@@ -6,6 +6,11 @@ let activeFilter = 'All';
 let random = false;
 let editingSongId = null;
 let appMusicDirectory = null;
+let oneDriveClient = null;
+let oneDriveToken = null;
+let oneDriveItems = [];
+let oneDriveFolders = [{ id: 'root', name: 'My files' }];
+const oneDriveSelected = new Map();
 const audio = new Audio();
 const $ = id => document.getElementById(id);
 const supportedAudio = /\.(mp3|m4a|aac|wav|flac|aiff?|ogg|opus)$/i;
@@ -249,6 +254,166 @@ function togglePanel(id, trigger) {
 }
 function openFilePicker() { $('fileInput').click(); }
 function openFolderPicker() { $('folderInput').click(); }
+function hasOneDriveConfiguration() {
+  const clientId = window.NULNOTE_CONFIG?.microsoftClientId?.trim();
+  return Boolean(clientId && clientId !== 'YOUR_MICROSOFT_APPLICATION_CLIENT_ID');
+}
+
+function getOneDriveClient() {
+  if (!hasOneDriveConfiguration()) throw new Error('OneDrive needs a Microsoft application client ID in config.js.');
+  if (!window.msal) throw new Error('Microsoft sign-in could not be loaded. Check your internet connection.');
+  if (!oneDriveClient) {
+    const configuredRedirect = window.NULNOTE_CONFIG.microsoftRedirectUri?.trim();
+    oneDriveClient = new msal.PublicClientApplication({
+      auth: {
+        clientId: window.NULNOTE_CONFIG.microsoftClientId.trim(),
+        authority: 'https://login.microsoftonline.com/common',
+        redirectUri: configuredRedirect || window.location.href.split(/[?#]/)[0]
+      },
+      cache: { cacheLocation: 'localStorage', storeAuthStateInCookie: false }
+    });
+  }
+  return oneDriveClient;
+}
+
+async function getOneDriveToken() {
+  const client = getOneDriveClient();
+  const request = { scopes: ['Files.Read'] };
+  let account = client.getAllAccounts()[0];
+  if (!account) {
+    const login = await client.loginPopup(request);
+    account = login.account;
+    oneDriveToken = login.accessToken || null;
+  }
+  if (oneDriveToken) return oneDriveToken;
+  try {
+    const result = await client.acquireTokenSilent({ ...request, account });
+    oneDriveToken = result.accessToken;
+  } catch (error) {
+    const result = await client.acquireTokenPopup({ ...request, account });
+    oneDriveToken = result.accessToken;
+  }
+  return oneDriveToken;
+}
+
+async function graphRequest(pathOrUrl) {
+  const token = oneDriveToken || await getOneDriveToken();
+  const url = pathOrUrl.startsWith('https://') ? pathOrUrl : `https://graph.microsoft.com/v1.0${pathOrUrl}`;
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (response.status === 401) {
+    oneDriveToken = null;
+    return graphRequest(pathOrUrl);
+  }
+  if (!response.ok) throw new Error(`OneDrive returned ${response.status}.`);
+  return response.json();
+}
+
+async function getAllGraphPages(path) {
+  const items = [];
+  let next = path;
+  while (next) {
+    const page = await graphRequest(next);
+    items.push(...(page.value || []));
+    next = page['@odata.nextLink'] || '';
+  }
+  return items;
+}
+
+function formatFileSize(bytes = 0) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function updateOneDriveSelection() {
+  const count = oneDriveSelected.size;
+  $('oneDriveSelection').textContent = count ? `${count} song${count === 1 ? '' : 's'} selected` : 'No songs selected';
+  $('oneDriveImport').disabled = !count;
+}
+
+function renderOneDriveItems() {
+  const visibleItems = oneDriveItems.filter(item => item.folder || (item.file && supportedAudio.test(item.name)));
+  $('oneDriveList').innerHTML = visibleItems.length ? visibleItems.map(item => {
+    if (item.folder) return `<button class="onedrive-row folder" type="button" data-onedrive-folder="${escapeHtml(item.id)}" data-onedrive-name="${escapeHtml(item.name)}"><span class="onedrive-item-icon">▦</span><span class="onedrive-item-copy"><strong>${escapeHtml(item.name)}</strong><small>${item.folder.childCount ?? 0} items</small></span><span>›</span></button>`;
+    return `<label class="onedrive-row"><input type="checkbox" data-onedrive-file="${escapeHtml(item.id)}" ${oneDriveSelected.has(item.id) ? 'checked' : ''}><span class="onedrive-item-icon">♫</span><span class="onedrive-item-copy"><strong>${escapeHtml(item.name)}</strong><small>${formatFileSize(item.size)}</small></span></label>`;
+  }).join('') : '<div class="onedrive-empty">No supported audio files or folders are available here.</div>';
+  document.querySelectorAll('[data-onedrive-folder]').forEach(button => button.onclick = () => openOneDriveFolder(button.dataset.onedriveFolder, button.dataset.onedriveName));
+  document.querySelectorAll('[data-onedrive-file]').forEach(checkbox => checkbox.onchange = () => {
+    const item = oneDriveItems.find(candidate => candidate.id === checkbox.dataset.onedriveFile);
+    if (checkbox.checked && item) oneDriveSelected.set(item.id, item); else oneDriveSelected.delete(checkbox.dataset.onedriveFile);
+    updateOneDriveSelection();
+  });
+  updateOneDriveSelection();
+}
+
+async function openOneDriveFolder(id = 'root', name = 'My files', movingBack = false) {
+  $('oneDriveStatus').textContent = 'Loading your files…';
+  $('oneDriveList').innerHTML = '<div class="onedrive-empty">Loading OneDrive…</div>';
+  try {
+    if (!movingBack && oneDriveFolders.at(-1)?.id !== id) oneDriveFolders.push({ id, name });
+    const endpoint = id === 'root' ? '/me/drive/root/children' : `/me/drive/items/${encodeURIComponent(id)}/children`;
+    oneDriveItems = await getAllGraphPages(`${endpoint}?$select=id,name,size,file,folder,parentReference&$top=200`);
+    $('oneDriveStatus').textContent = 'Select one or more songs to copy to this phone.';
+    $('oneDrivePath').textContent = oneDriveFolders.map(folder => folder.name).join(' / ');
+    $('oneDriveBack').disabled = oneDriveFolders.length <= 1;
+    renderOneDriveItems();
+  } catch (error) {
+    console.error('OneDrive browsing failed.', error);
+    $('oneDriveStatus').textContent = 'OneDrive could not be opened.';
+    $('oneDriveList').innerHTML = `<div class="onedrive-empty">${escapeHtml(error.message)}</div>`;
+    toast('Could not open OneDrive');
+  }
+}
+
+async function downloadOneDriveItem(item) {
+  const metadata = await graphRequest(`/me/drive/items/${encodeURIComponent(item.id)}?$select=id,name,file,@microsoft.graph.downloadUrl`);
+  const downloadUrl = metadata['@microsoft.graph.downloadUrl'];
+  if (!downloadUrl) throw new Error(`No download is available for ${item.name}.`);
+  const response = await fetch(downloadUrl);
+  if (!response.ok) throw new Error(`Could not download ${item.name}.`);
+  const blob = await response.blob();
+  return new File([blob], item.name, { type: metadata.file?.mimeType || blob.type || 'application/octet-stream' });
+}
+
+async function importSelectedOneDriveItems() {
+  const selected = [...oneDriveSelected.values()];
+  if (!selected.length) return;
+  $('oneDriveImport').disabled = true;
+  let imported = 0;
+  try {
+    for (const [index, item] of selected.entries()) {
+      $('oneDriveStatus').textContent = `Importing ${index + 1} of ${selected.length}: ${item.name}`;
+      const file = await downloadOneDriveItem(item);
+      imported += await importFiles([file], null, 'OneDrive');
+    }
+    oneDriveSelected.clear();
+    closeSheets();
+    toast(`${imported} OneDrive song${imported === 1 ? '' : 's'} imported`);
+  } catch (error) {
+    console.error('OneDrive import failed.', error);
+    $('oneDriveStatus').textContent = error.message;
+    toast(`Imported ${imported} before an error occurred`);
+    updateOneDriveSelection();
+  }
+}
+
+async function importOneDrive() {
+  openSheet('oneDriveSheet');
+  oneDriveFolders = [{ id: 'root', name: 'My files' }];
+  if (!hasOneDriveConfiguration()) {
+    $('oneDriveStatus').textContent = 'OneDrive setup is required.';
+    $('oneDriveList').innerHTML = '<div class="onedrive-empty">Add your Microsoft application client ID to <strong>config.js</strong>, then reload Nulnote.</div>';
+    return;
+  }
+  await openOneDriveFolder();
+}
+
+$('oneDriveBack').onclick = () => {
+  if (oneDriveFolders.length <= 1) return;
+  oneDriveFolders.pop();
+  const parent = oneDriveFolders.at(-1);
+  openOneDriveFolder(parent.id, parent.name, true);
+};
+$('oneDriveImport').onclick = importSelectedOneDriveItems;
 function toggleFolderManager(trigger) { renderFolders(); togglePanel('folderManager', trigger); }
 function renderFolders() {
   const total = folders.length;
@@ -279,8 +444,6 @@ audio.ontimeupdate = () => { $('progressBar').style.width = `${(audio.currentTim
 audio.onended = () => nextSong();
 $('fileInput').onchange = async event => { const files = [...event.target.files]; event.target.value = ''; closeSheets(); const count = await importFiles(files); toast(count ? `${count} song${count === 1 ? '' : 's'} imported` : 'No supported audio files found'); };
 $('folderInput').onchange = async event => { const files = [...event.target.files]; event.target.value = ''; if (!files.length) return; const folderName = files[0].webkitRelativePath?.split('/')[0] || 'Music folder'; const folderId = Date.now(); closeSheets(); const count = await importFiles(files, folderId, folderName); if (count) folders.unshift({ id: folderId, name: folderName, count }); render(); toast(count ? `${folderName} added` : 'No supported audio files found'); };
-function importOneDrive() { closeSheets(); toast('OneDrive connection is ready to wire up'); }
-$('youtubeForm').onsubmit = event => { event.preventDefault(); const url = $('youtubeUrl').value; songs.unshift({ id: Date.now(), title: 'YouTube import', artist: 'From link', album: url.replace(/^https?:\/\//, ''), duration: '—', color: '#ffb4a9', tags: ['Imported'], src: null }); render(); closeSheets(); $('youtubeUrl').value = ''; toast('Added to import queue'); };
 $('tagForm').onsubmit = event => { event.preventDefault(); addSongTag($('tagInput').value); };
 $('search').oninput = render;
 $('sortBtn').onclick = () => { random = !random; $('sortBtn').textContent = random ? 'Random order ↕' : 'Recently added ↕'; toast(random ? 'Random playback enabled' : 'Recently added order'); };
