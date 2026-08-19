@@ -56,6 +56,32 @@
     .search-wrap { margin: 16px 0 25px; }
     .library-tab { color: var(--ink); font-weight: 700; transform: translateY(-7px); }
     .library-tab span { align-items: center; background: var(--lime); border: 5px solid var(--paper); border-radius: 50%; box-shadow: 0 5px 14px #18201d20; display: flex; height: 48px; justify-content: center; margin-top: -17px; width: 48px; }
+    .song-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .song-tags em { background: #edf3d2; border-radius: 8px; color: #708326; font-size: 8px; font-style: normal; padding: 2px 6px; }
+    .tag-form { display: flex; gap: 8px; margin-top: 18px; }
+    .tag-form input { background: #fff; border: 1px solid var(--line); border-radius: 12px; flex: 1; min-width: 0; outline: 0; padding: 12px; }
+    .tag-form button { background: var(--ink); border: 0; border-radius: 12px; color: var(--lime); cursor: pointer; padding: 0 16px; }
+    .tag-editor-label { color: var(--muted); font: 500 9px 'DM Mono', monospace; letter-spacing: 1px; margin: 20px 0 8px; }
+    .tag-chip-list { display: flex; flex-wrap: wrap; gap: 7px; min-height: 30px; }
+    .editor-tag, .suggested-tag { border: 1px solid var(--line); border-radius: 18px; cursor: pointer; font-size: 10px; padding: 7px 10px; }
+    .editor-tag { background: var(--lime); border-color: var(--lime); color: var(--ink); }
+    .editor-tag b { font-size: 13px; margin-left: 5px; }
+    .suggested-tag { background: #fff; color: var(--muted); }
+    .tag-editor-empty { color: var(--muted); font-size: 10px; margin: 3px 0; }
+    .tag-manager-list { max-height: 54vh; margin-top: 18px; overflow-y: auto; padding-bottom: 4px; }
+    .tag-manager-row { background: #fff; border: 1px solid var(--line); border-radius: 14px; margin-top: 9px; padding: 12px; }
+    .tag-manager-row:first-child { margin-top: 0; }
+    .tag-manager-title { align-items: center; display: flex; gap: 9px; }
+    .tag-manager-title .mini-note { align-items: center; background: var(--lime); border-radius: 8px; display: flex; flex: none; height: 31px; justify-content: center; width: 31px; }
+    .tag-manager-title strong { flex: 1; font-size: 11px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .manager-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0 40px; }
+    .manager-checkbox { cursor: pointer; position: relative; }
+    .manager-checkbox input { opacity: 0; pointer-events: none; position: absolute; }
+    .manager-checkbox span { align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 14px; color: var(--muted); display: flex; font-size: 9px; gap: 5px; padding: 6px 9px; }
+    .manager-checkbox span::before { border: 1px solid #aeb7af; border-radius: 4px; content: ''; height: 10px; width: 10px; }
+    .manager-checkbox input:checked + span { background: #edf3d2; border-color: var(--lime-dark); color: #667826; }
+    .manager-checkbox input:checked + span::before { background: var(--lime-dark); border-color: var(--lime-dark); box-shadow: inset 0 0 0 2px #edf3d2; }
+    .manager-no-tags { color: var(--muted); font-size: 9px; margin: 9px 0 0 40px; }
   </style>
 </head>
 <body>
@@ -90,7 +116,7 @@
 
   </main>
 
-  <nav class="tabbar"><button class="tab" onclick="toast('Your queue is empty')"><span>≋</span>Queue</button><button class="tab active library-tab"><span>▦</span>Library</button><button class="tab" onclick="openSheet('importSheet')"><span>＋</span>Import</button></nav>
+  <nav class="tabbar"><button class="tab" onclick="openTagsManager()"><span>#</span>Tags</button><button class="tab active library-tab"><span>▦</span>Library</button><button class="tab" onclick="openSheet('importSheet')"><span>＋</span>Import</button></nav>
 
   <section class="player" id="player"><div class="progress"><span id="progressBar"></span></div><div class="player-inner"><div class="cover small" id="playerCover">♫</div><div class="now-playing"><strong id="playerTitle">Nothing playing</strong><span id="playerArtist">Choose a song to begin</span></div><button class="player-icon" id="prevBtn">◀</button><button class="play-btn" id="playBtn">▶</button><button class="player-icon" id="nextBtn">▶|</button></div></section>
 
@@ -103,14 +129,26 @@
     <button class="import-option method-row" onclick="importOneDrive()"><span class="option-icon cloud">☁</span><span><strong>Import from OneDrive</strong><small>Browse your cloud music</small></span><span class="row-chevron">›</span></button>
     <button class="import-option method-row" onclick="togglePanel('youtubePanel', this)"><span class="option-icon youtube-icon">▶</span><span><strong>Download from YouTube</strong><small>Paste a video or playlist link</small></span><span class="row-chevron">⌄</span></button>
     <div class="inline-panel" id="youtubePanel"><form id="youtubeForm"><div class="url-input"><input id="youtubeUrl" placeholder="Paste a YouTube link" type="url" required /><button aria-label="Add YouTube link">＋</button></div><p class="fine-print">Downloads require a server-side converter in production.</p></form></div>
-    <input id="fileInput" type="file" accept="audio/*" multiple hidden />
-    <input id="folderInput" type="file" accept="audio/*" multiple webkitdirectory directory hidden />
+    <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.aif,.aiff,.ogg,.opus" multiple hidden />
+    <input id="folderInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.aif,.aiff,.ogg,.opus" multiple webkitdirectory directory hidden />
   </section>
   <section class="sheet" id="settingsSheet">
     <div class="sheet-handle"></div><button class="close-btn" onclick="closeSheets()">×</button>
     <span class="eyebrow">SETTINGS</span><h2>Your library.</h2><p class="sheet-sub">Manage the folders available to Nulnote player.</p>
     <button class="import-option setting-option" onclick="toggleFolderManager(this)"><span class="option-icon manage-icon">▦</span><span><strong>Manage folders</strong><small id="folderSummary">No folders added</small></span><span class="row-chevron">⌄</span></button>
     <div class="inline-panel folder-dropdown" id="folderManager"><p class="folder-help">Removing a folder also removes its songs from this library.</p><div class="folder-list" id="folderList"></div></div>
+  </section>
+  <section class="sheet" id="tagsManagerSheet">
+    <div class="sheet-handle"></div><button class="close-btn" onclick="closeSheets()">×</button>
+    <span class="eyebrow">TAGS</span><h2>Organize songs.</h2><p class="sheet-sub">Add, change, or remove tags for any song in your library.</p>
+    <div class="tag-manager-list" id="tagManagerList"></div>
+  </section>
+  <section class="sheet" id="tagSheet">
+    <div class="sheet-handle"></div><button class="close-btn" onclick="closeSheets()">×</button>
+    <span class="eyebrow">EDIT TAGS</span><h2 id="tagSongTitle">Song</h2><p class="sheet-sub">Create tags to organize this song and play it with similar tracks.</p>
+    <form class="tag-form" id="tagForm"><input id="tagInput" type="text" maxlength="24" autocomplete="off" placeholder="New tag, e.g. Workout" required /><button type="submit">Add</button></form>
+    <p class="tag-editor-label">ASSIGNED TAGS</p><div class="tag-chip-list" id="songTagList"></div>
+    <p class="tag-editor-label">YOUR OTHER TAGS</p><div class="tag-chip-list" id="tagSuggestions"></div>
   </section>
   <div class="toast" id="toast"></div>
   <script src="app.js"></script>
