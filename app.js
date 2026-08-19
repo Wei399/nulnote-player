@@ -1,11 +1,4 @@
-const demoSongs = [
-  { id: 1, title: 'Sunset Lover', artist: 'Petit Biscuit', album: 'Presence', duration: '3:58', color: '#f3b486', tag: 'Chill', src: null },
-  { id: 2, title: 'A Walk', artist: 'Tycho', album: 'Dive', duration: '5:17', color: '#b5d7e4', tag: 'Focus', src: null },
-  { id: 3, title: 'Bloom', artist: 'Odesza', album: 'A Moment Apart', duration: '3:16', color: '#d2b5e4', tag: 'Favorites', src: null },
-  { id: 4, title: 'Kerala', artist: 'Bonobo', album: 'Migration', duration: '3:57', color: '#f0d373', tag: 'Chill', src: null }
-];
-
-let songs = [...demoSongs];
+let songs = [];
 let folders = [];
 let current = null;
 let playing = false;
@@ -14,16 +7,43 @@ let random = false;
 const audio = new Audio();
 const $ = id => document.getElementById(id);
 
+function matchesActiveTag(song) {
+  if (activeFilter === 'All') return true;
+  if (activeFilter === 'Favorites') return Boolean(song.tagged);
+  return song.tag === activeFilter;
+}
+
+function playbackQueue() {
+  return songs.filter(matchesActiveTag);
+}
+
+function resetPlayer(message = 'Choose a song to begin') {
+  current = null;
+  playing = false;
+  audio.pause();
+  audio.removeAttribute('src');
+  $('playerTitle').textContent = 'Nothing playing';
+  $('playerArtist').textContent = message;
+  $('progressBar').style.width = '0%';
+  updatePlay();
+}
+
 function render() {
   const query = $('search').value.toLowerCase();
-  const visible = songs.filter(song => (activeFilter === 'All' || song.tag === activeFilter) && `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(query));
+  const visible = songs.filter(song => matchesActiveTag(song) && `${song.title} ${song.artist} ${song.album}`.toLowerCase().includes(query));
   $('songCount').textContent = songs.length;
   $('allCount').textContent = songs.length;
-  $('tagCount').textContent = new Set(songs.map(song => song.tag)).size;
-  $('timeCount').textContent = `${Math.max(1, Math.round(songs.length * 0.07))}h`;
+  $('timeCount').textContent = `${Math.round(songs.length * 0.07)}h`;
   const tags = [...new Set(songs.map(song => song.tag))];
-  $('filterRow').innerHTML = `<button class="pill ${activeFilter === 'All' ? 'active' : ''}" data-filter="All">All <span>${songs.length}</span></button>${tags.map(tag => `<button class="pill ${activeFilter === tag ? 'active' : ''}" data-filter="${tag}">${tag} <span>${songs.filter(song => song.tag === tag).length}</span></button>`).join('')}`;
-  document.querySelectorAll('.pill').forEach(button => button.onclick = () => { activeFilter = button.dataset.filter; render(); });
+  if (songs.some(song => song.tagged) && !tags.includes('Favorites')) tags.unshift('Favorites');
+  $('tagCount').textContent = tags.length;
+  const tagCount = tag => tag === 'Favorites' ? songs.filter(song => song.tagged).length : songs.filter(song => song.tag === tag).length;
+  $('filterRow').innerHTML = `<button class="pill ${activeFilter === 'All' ? 'active' : ''}" data-filter="All">All <span>${songs.length}</span></button>${tags.map(tag => `<button class="pill ${activeFilter === tag ? 'active' : ''}" data-filter="${tag}">${tag} <span>${tagCount(tag)}</span></button>`).join('')}`;
+  document.querySelectorAll('.pill').forEach(button => button.onclick = () => {
+    activeFilter = button.dataset.filter;
+    if (current && !matchesActiveTag(current)) resetPlayer(`Press play to start ${activeFilter}`);
+    render();
+  });
   $('songList').innerHTML = visible.map(song => `<article class="song" onclick="playSong(${song.id})"><div class="cover" style="background:${song.color}">${song.src ? '♫' : '◒'}</div><div class="song-info"><strong>${song.title}</strong><span>${song.artist} · ${song.album}</span></div><div class="song-actions"><button class="tag-btn ${song.tagged ? 'tagged' : ''}" onclick="event.stopPropagation();toggleTag(${song.id})">${song.tagged ? '★' : '☆'}</button><button class="more-btn" onclick="event.stopPropagation();toast('${song.duration} · ${song.tag}')">•••</button></div></article>`).join('');
   $('emptyState').style.display = visible.length ? 'none' : 'block';
   renderFolders();
@@ -41,8 +61,16 @@ function playSong(id) {
 }
 
 function updatePlay() { $('playBtn').textContent = playing ? 'Ⅱ' : '▶'; }
-function nextSong(previous = false) { if (!songs.length) return; let index = Math.max(0, songs.findIndex(song => song.id === current?.id)); index = random ? Math.floor(Math.random() * songs.length) : (index + (previous ? -1 : 1) + songs.length) % songs.length; playSong(songs[index].id); }
-function toggleTag(id) { const song = songs.find(item => item.id === id); song.tagged = !song.tagged; render(); toast(song.tagged ? 'Added to Favorites' : 'Removed from Favorites'); }
+function nextSong(previous = false) { const queue = playbackQueue(); if (!queue.length) return; let index = Math.max(0, queue.findIndex(song => song.id === current?.id)); index = random ? Math.floor(Math.random() * queue.length) : (index + (previous ? -1 : 1) + queue.length) % queue.length; playSong(queue[index].id); }
+function toggleTag(id) {
+  const song = songs.find(item => item.id === id);
+  if (!song) return;
+  song.tagged = !song.tagged;
+  if (activeFilter === 'Favorites' && !songs.some(item => item.tagged)) activeFilter = 'All';
+  if (current?.id === id && !matchesActiveTag(song)) resetPlayer(`Press play to start ${activeFilter}`);
+  render();
+  toast(song.tagged ? 'Added to Favorites' : 'Removed from Favorites');
+}
 function openSheet(id) { closeSheets(); $(id).classList.add('open'); $('sheetBackdrop').classList.add('open'); }
 function closeSheets() { document.querySelectorAll('.sheet').forEach(sheet => sheet.classList.remove('open')); document.querySelectorAll('.inline-panel.open').forEach(panel => panel.classList.remove('open')); document.querySelectorAll('.expanded').forEach(trigger => trigger.classList.remove('expanded')); $('sheetBackdrop').classList.remove('open'); }
 function toast(message) { const node = $('toast'); node.textContent = message; node.classList.add('show'); clearTimeout(window.toastTimer); window.toastTimer = setTimeout(() => node.classList.remove('show'), 2200); }
@@ -80,7 +108,7 @@ function removeFolder(id) {
   toast(`${folder.name} removed`);
 }
 
-$('playBtn').onclick = () => { if (!current) { playSong(songs[0]?.id); return; } if (current.src) playing ? audio.pause() : audio.play(); playing = !playing; updatePlay(); };
+$('playBtn').onclick = () => { if (!current) { playSong(playbackQueue()[0]?.id); return; } if (current.src) playing ? audio.pause() : audio.play(); playing = !playing; updatePlay(); };
 $('nextBtn').onclick = () => nextSong();
 $('prevBtn').onclick = () => nextSong(true);
 audio.ontimeupdate = () => { $('progressBar').style.width = `${(audio.currentTime / audio.duration * 100) || 0}%`; };
